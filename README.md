@@ -16,7 +16,7 @@ Your bot will follow [SETUP.md](SETUP.md).
 
 ## What you will be asked to do
 
-Sign in to claude.ai in the bot's browser once, install the Claude GitHub app on the project repo if it isn't already, and approve the Claude login code on a secure card. If this toolkit is still private and the bot can't read it, also give a GitHub token as `GH_TOKEN` on a secure card. The bot handles the rest, and will not ask you to paste webhook URLs, keys, or tokens into chat.
+Sign in to claude.ai in the bot's browser once, install the Claude GitHub app on the project repo if it isn't already, and approve the Claude login code on a secure card. If the project repo is private, also give a GitHub token as `GH_TOKEN` on a secure card. The bot handles the rest, and will not ask you to paste webhook URLs, keys, or tokens into chat.
 
 ## How to remove it
 

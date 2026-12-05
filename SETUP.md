@@ -6,7 +6,7 @@ Follow this runbook in order when the user asks you to set up Claude cloud codin
 
 **1. Toolkit, launcher, checkout.** Clone this repo into its own folder and run `./install.sh`. It links `claude-cloud` into `~/.local/bin`, or into `INSTALL_DIR`, and never overwrites an existing `claude-cloud`. If the folder is not on `PATH`, always call the launcher by its full path (also in the routine prompt). Saving `SKILL.md` as a Grok Bot skill named `grokbot-claude-cloud` is recommended but optional: if you skip it, point the routine prompt at the `SKILL.md` file path. If a skill with that name already exists, save under another name (change `name:` in the frontmatter and use that name in the routine prompt) or skip saving and use the file path; never overwrite the existing skill. Then clone the project repo into a checkout folder; do this first, because the routine prompt needs the path.
 
-Git access to a private repo, or to this toolkit while it is private, uses `GH_TOKEN` with Basic auth and `x-access-token`, from that environment variable, never in the URL or `.git/config`:
+If the project repo is private, clone it with `GH_TOKEN` using Basic auth and `x-access-token`, from that environment variable, never in the URL or `.git/config`:
 
 ```bash
 git -c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" clone https://github.com/OWNER/REPO.git
@@ -28,20 +28,20 @@ If the clone still fails, `git init` plus `git remote add origin https://github.
 | --- | --- |
 | Name | e.g. `my-app` |
 | Repository | the project repo (the dialog may prefill the last-used repo: remove it if it is wrong) |
-| Network access | **Limited** (the default), plus `api2.cursor.sh` as an allowed domain |
+| Network access | **Limited** (the default), leave **Allow package managers** checked, and add `api2.cursor.sh` as an allowed domain |
 | Environment variable | `GROKBOT_WEBHOOK_URL` = the routine URL |
-| Setup script | the text of [`setup-hooks.sh`](setup-hooks.sh), unchanged |
+| Setup script | the short snippet below, which downloads [`setup-hooks.sh`](setup-hooks.sh) from this repo at a pinned commit |
 | Network secret | the webhook key, Bearer, host `api2.cursor.sh`, filled by the browser as a secure value |
 
 Store the key as a **network secret**, not an environment variable: variables are a plain text box anyone using the environment can read, while a network secret is attached by Anthropic's agent proxy and never enters the VM. This was tested end to end: the stop alert arrived with the key stored only as a network secret. (Fallback only if that fails: environment variable `GROKBOT_WEBHOOK_KEY`, which anyone using the environment can read.)
 
-To get `setup-hooks.sh` into the form, serve it from a temporary localhost HTTP server bound to 127.0.0.1 (typing or a `file://` URL does not work: browsers block `file://`, and a 4.5 KB paste is unreliable). From the toolkit folder:
+Paste this into the Setup script box (it is short enough to type). It downloads `setup-hooks.sh` from this public repo at commit `da3b93552172ddde3d9375b8e80cd149306acc76` and runs it. Do not point it at `main`: a pinned commit stays reproducible if the file on `main` changes. Leave **Allow package managers** checked (the default); Anthropic's default allowlist already includes `raw.githubusercontent.com`, so you do not need to add it. Optional project installs go below the snippet.
 
 ```bash
-python3 -m http.server 8765 --bind 127.0.0.1
+#!/usr/bin/env bash
+set -euo pipefail
+curl -fsSL https://raw.githubusercontent.com/elitemaks/grokbot-skills/da3b93552172ddde3d9375b8e80cd149306acc76/setup-hooks.sh | bash
 ```
-
-In the same browser open `http://127.0.0.1:8765/setup-hooks.sh`, copy the text into the Setup script box, then stop the server. Serve only this folder (the script contains no secrets). Do not paste the webhook key into chat or into this server.
 
 **6. Point the CLI at that environment.** In the environment dropdown (the first control under the message box), find the environment you just created: it may be at the top level or under **More**. The row for its name has a hidden attribute `data-star-key="cloud:env_…"`. Copy the `env_…` part into the checkout's `.claude/settings.local.json`:
 
@@ -62,7 +62,7 @@ If that attribute is missing, the last resort is `/remote-env` in the Claude Cod
 1. At [claude.ai/code](https://claude.ai/code), edit the environment: **delete** its network secret first (Anthropic says a secret can stay stored after archiving), then **Archive environment**. Archive only the environment you created.
 2. Delete the webhook routine.
 3. `./install.sh --uninstall`, delete the `grokbot-claude-cloud` skill if you saved one, delete `.claude/settings.local.json` in the checkout, and restore `~/.claude/settings.json` if you changed it.
-4. Delete the local clones (this toolkit folder and the project checkout) and any temporary files from setup (the localhost server, its working directory, leftover paste buffers).
+4. Delete the local clones (this toolkit folder and the project checkout) and any temporary files from setup.
 
 ## Manual steps: create the environment
 
@@ -71,9 +71,9 @@ From Anthropic's public docs and a real run; labels can change, so trust the scr
 1. Open [claude.ai/code](https://claude.ai/code) and sign in. The page can load blank until you click **New**.
 2. Open the environment selector (the first control under the message box) → **New environment** → the **Cloud** tab. After saving, the new environment may be at the top level or under **More**.
 3. **Name**, then **Repositories** → **Add** → pick the project repo. The dialog may prefill the last-used repo: remove it if it is wrong. (This list is also the step 3 check.)
-4. **Network access**: it already defaults to **Limited**; add `api2.cursor.sh` under Allowed domains (one per line).
+4. **Network access**: it already defaults to **Limited** with **Allow package managers** checked (leave that checked: the default allowlist already includes `raw.githubusercontent.com`). Add `api2.cursor.sh` under Allowed domains (one per line).
 5. **Environment variables**: `GROKBOT_WEBHOOK_URL=<routine URL>`.
-6. **Setup script**: the text of `setup-hooks.sh`, copied from the localhost server in step 5. Optional project installs go below its marked line.
+6. **Setup script**: the short snippet in step 5 (downloads `setup-hooks.sh` at `da3b93552172ddde3d9375b8e80cd149306acc76`). Optional project installs go below it.
 7. **Network secrets** → **Add secret**: Secret type **Bearer** (default), Allowed websites `api2.cursor.sh`, Custom header `Authorization` with prefix `Bearer`. Fill the Value from the routine key as a secure browser value (never from chat). On a Team plan with the User or Admin role the form is shorter: Host `api2.cursor.sh`, Secret type Token, key in the Token field. Network secrets need an Anthropic-hosted environment. If the dialog has no Network secrets row while creating, add it after creating: reopen the environment (settings icon) → Network secrets. Secrets save at once and cannot be viewed again.
 8. Select **Add environment** (when editing later, **Save changes**).
 

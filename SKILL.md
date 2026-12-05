@@ -8,7 +8,7 @@ description: >-
 
 Coding work runs as a Claude Code cloud task in this project's cloud environment (selected by `remote.defaultEnvironmentId` in the checkout's `.claude/settings.local.json`). Don't edit project code yourself, and don't run Claude Code locally, unless the user asks.
 
-Not set up yet? Follow [SETUP.md](SETUP.md) in this toolkit (github.com/elitemaks/grokbot-skills). You do the setup; the user only signs in, installs the Claude GitHub app if needed, and approves the login code (and a `GH_TOKEN` card if this toolkit is still private). Never print or ask in chat for the webhook URL, the webhook key, or a token.
+Not set up yet? Follow [SETUP.md](SETUP.md) in this toolkit (github.com/elitemaks/grokbot-skills). You do the setup; the user only signs in, installs the Claude GitHub app if needed, and approves the login code (and a `GH_TOKEN` card if the project repo is private). Never print or ask in chat for the webhook URL, the webhook key, or a token.
 
 ## Launch and resume
 
