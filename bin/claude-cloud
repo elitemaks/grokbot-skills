@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# claude-cloud — start or continue a Claude Code cloud session from a local GitHub checkout.
+#
+#   claude-cloud <repo-dir> "<task>"
+#   claude-cloud --session <id|url> <repo-dir> "<message>"
+#
+# Uses the full Claude login (unsets CLAUDE_CODE_OAUTH_TOKEN) and
+# --permission-mode auto. New sessions use remote.defaultEnvironmentId from the
+# checkout's .claude/settings.local.json, else from ~/.claude/settings.json.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+claude-cloud — start or continue a Claude Code cloud session from a local GitHub checkout.
+
+Usage:
+  claude-cloud <repo-dir> "<task>"
+  claude-cloud --session <id|url> <repo-dir> "<message>"
+  claude-cloud -h | --help
+
+Environment:
+  CLAUDE_BIN    Path to the claude CLI. Default: `claude` on PATH, then
+                ~/.local/bin/claude.
+
+New sessions use remote.defaultEnvironmentId from <repo-dir>/.claude/settings.local.json
+(else ~/.claude/settings.json) and run under a pseudo-terminal, because some Claude Code CLI versions refuse
+--cloud creation without a TTY.
+USAGE
+}
+
+die() { echo "claude-cloud: $*" >&2; exit 1; }
+
+if [ -n "${CLAUDE_BIN:-}" ]; then
+  :
+elif command -v claude >/dev/null 2>&1; then
+  CLAUDE_BIN="$(command -v claude)"
+else
+  CLAUDE_BIN="${HOME}/.local/bin/claude"
+fi
+
+parse_sid() {
+  grep -oE '(session|cse)_[A-Za-z0-9_]+' <<<"$1" | head -1
+}
+
+# Mark the repo trusted in ~/.claude.json so a new session doesn't hang on
+# Claude Code's folder-trust prompt.
+ensure_trusted() {
+  python3 - "$1" <<'PY' || echo "warning: could not mark $1 trusted in ~/.claude.json" >&2
+import json, os, shutil, sys
+d = sys.argv[1]; f = os.path.expanduser("~/.claude.json")
+data = json.load(open(f)) if os.path.exists(f) else {}
+proj = data.setdefault("projects", {}).setdefault(d, {})
+if proj.get("hasTrustDialogAccepted") is not True:
+    if os.path.exists(f): shutil.copy2(f, f + ".bak-claude-cloud")
+    proj["hasTrustDialogAccepted"] = True
+    tmp = f + ".tmp"; json.dump(data, open(tmp, "w"), indent=2); os.replace(tmp, f)
+PY
+}
+
+check_repo() {
+  [ -d "$1" ] || die "no such directory: $1"
+  git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not a git checkout: $1"
+  local url
+  url="$(git -C "$1" remote get-url origin 2>/dev/null || true)"
+  grep -qE 'github\.com[:/]' <<<"$url" || die "origin of $1 is not a GitHub remote"
+}
+
+mode=new
+sid=""
+case "${1:-}" in
+  -h|--help)
+    usage
+    exit 0
+    ;;
+  "")
+    usage
+    exit 1
+    ;;
+  --session)
+    mode=followup
+    sid="$(parse_sid "${2:?usage: claude-cloud --session <id|url> <repo-dir> \"<message>\"}")"
+    [ -n "$sid" ] || die "not a session id or claude.ai/code URL: $2"
+    shift 2
+    ;;
+esac
+
+repo_dir="${1:?usage: claude-cloud <repo-dir> \"<task>\"}"
+task="${2:?missing task/message text}"
+check_repo "$repo_dir"
+repo_dir="$(cd "$repo_dir" && pwd)"
+out="$(mktemp /tmp/claude-cloud.XXXXXX)"
+trap 'rm -f "$out"' EXIT
+cd "$repo_dir"
+
+if [ "$mode" = followup ]; then
+  link="https://claude.ai/code/$sid"
+  if env -u CLAUDE_CODE_OAUTH_TOKEN "$CLAUDE_BIN" -p "$task" --cloud "$sid" </dev/null >"$out" 2>&1; then
+    cat "$out"
+    echo "Session: $link"
+  else
+    cat "$out" >&2
+    die "follow-up to $sid failed (archived, expired, busy, or login expired?)"
+  fi
+  exit 0
+fi
+
+# Some CLI versions refuse --cloud session creation without a TTY, so run
+# under a pseudo-terminal (script) and strip control codes. Follow-ups
+# (-p --cloud) need no TTY. script uses $SHELL; printf %q can emit $'...'
+# (multi-line tasks), which dash can't parse, so force bash.
+cmd="$(printf '%q ' env -u CLAUDE_CODE_OAUTH_TOKEN "$CLAUDE_BIN" --permission-mode auto --cloud "$task")"
+ensure_trusted "$repo_dir"
+if SHELL=/bin/bash script -qefc "$cmd" /dev/null </dev/null >"$out" 2>&1; then
+  sed -i -E 's/\x1b\[[0-9;?<>=]*[A-Za-z~]//g; s/\x1b[()][A-Za-z0-9]//g; s/\x1b[78=>]//g; s/\x1b\][^\x07]*\x07//g; s/\r//g' "$out"
+  cat "$out"
+  sid="$(parse_sid "$(cat "$out")")"
+  [ -n "$sid" ] || die "session created but no session id found in the output above"
+  echo "Session: https://claude.ai/code/$sid"
+else
+  cat "$out" >&2
+  die "launch failed (see output above)"
+fi

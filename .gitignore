@@ -1,0 +1,16 @@
+.DS_Store
+*.log
+*.bak
+*.bak-*
+*.tmp
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.token
+node_modules/
+# Private notes — do not publish
+REVIEW.md
+GROK_FOR_BUILDERS.md
+TEST_PLAN.md
