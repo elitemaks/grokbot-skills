@@ -8,7 +8,7 @@ description: >-
 
 Coding work runs as a Claude Code cloud task in this project's cloud environment (selected by `remote.defaultEnvironmentId` in the checkout's `.claude/settings.local.json`). Don't edit project code yourself, and don't run Claude Code locally, unless the user asks.
 
-Not set up yet? Follow the README of this toolkit (github.com/elitemaks/grokbot-skills) from the top. You do the setup; the user only signs in, installs the Claude GitHub app if needed, and approves secure cards. Never ask for `GROKBOT_WEBHOOK_URL` or `GROKBOT_WEBHOOK_KEY` in plain chat.
+Not set up yet? Follow the README of this toolkit (github.com/elitemaks/grokbot-skills) from the top. You do the setup; the user only signs in, installs the Claude GitHub app if needed, and approves the login code (and a `GH_TOKEN` card if this toolkit is still private). Never print or ask in chat for the webhook URL, the webhook key, or a token.
 
 ## Launch and resume
 
@@ -26,7 +26,7 @@ claude-cloud <repo-checkout> "<task>"
 
 The checkout must be a current GitHub repo: `origin` is `https://github.com/OWNER/REPO`, the Claude GitHub app has access to that repo, and the checked-out branch exists on GitHub (push local commits first; the session clones from GitHub, not from your files). It only tells Claude which repo to use. Include the goal, context, and any standing branch or push rules in the task text (for example: you may push feature and fix branches; never push `main`). Send the printed `https://claude.ai/code/…` link to the user right away, labeled with the task.
 
-If launch fails, read the error (usually a non-GitHub origin, or an expired login: `env -u CLAUDE_CODE_OAUTH_TOKEN claude auth status`). Don't switch to a local run without the user's OK.
+If launch fails, read the error (usually a non-GitHub origin, or an expired login: `env -u CLAUDE_CODE_OAUTH_TOKEN claude auth status --text`). Don't switch to a local run without the user's OK.
 
 Sessions started with `claude --cloud` often have organization connectors connected but not loaded in this session (`connected: true`, `enabledInChat: false`). Only a person can turn them on, from `+` → Connectors. Ask the user, then `--session … "continue"` — don't relaunch.
 
